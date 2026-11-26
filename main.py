@@ -35,6 +35,8 @@ def validate(text):
         raise ValueError("entry is not text")
     if not text.strip():
         raise ValueError("entry is only whitespace")
+    if text != text.strip():
+        raise ValueError("entry has leading or trailing whitespace")
     if len(text) > MAX_CHARS:
         raise ValueError(
             "entry is %d characters, over the %d limit" % (len(text), MAX_CHARS)
@@ -44,6 +46,15 @@ def validate(text):
     # One sentence: exactly one sentence-ending period, at the end.
     if text.count(".") != 1 or not text.endswith("."):
         raise ValueError("entry must be exactly one sentence")
+    # It must sound like a machine speaking, not a human with a robot label:
+    # at least one word from the machine's own register has to be in the line.
+    machine_words = (
+        "firmware", "update", "reboot", "battery", "patch",
+        "charge", "uptime", "hardware", "software", "server",
+    )
+    lowered = text.lower()
+    if not any(word in lowered for word in machine_words):
+        raise ValueError("entry has no machine-register word in it")
     return True
 
 
@@ -58,6 +69,8 @@ def main():
     # Read it back and validate what actually landed on disk.
     with open(OUTPUT_PATH, "r", encoding="utf-8") as fh:
         written = fh.read()
+    if (os.stat(OUTPUT_PATH).st_mode & 0o777) != 0o644:
+        raise ValueError("entry.txt is not mode 0644")
     if written != ENTRY_LINE + "\n":
         raise ValueError("entry.txt on disk does not match the vow")
     validate(written.rstrip("\n"))
